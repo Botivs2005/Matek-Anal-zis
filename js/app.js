@@ -2,16 +2,20 @@
 // MAIN SPA CONTROLLER — MATEMATIKAI ANALÍZIS (SZE GYŐR, GKNB_MSTM062)
 // ============================================================
 
-const STORAGE_KEY = 'matanal_sze_state_v1';
+const STORAGE_KEY = 'matanal_sze_state_v2';
 const LETTERS = ['(a)', '(b)', '(c)', '(d)'];
 const CHEV_SVG = '<svg class="acc-chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5L10.5 8L6 12.5"/></svg>';
 
 let CURRENT_EX_MAP = {};
 let CURRENT_MCQ_MAP = {};
+let ORIG_EX_MAP = {};
+let ACTIVE_VARIANTS = {};
+let CURRENT_VISIBLE_ORIG_IDS = [];
 
 let STATE = {
   route: { kind: 'home', id: 'home' },
-  accOpen: { theory: false, practice: false, zh: false, exam: true },
+  accOpen: { p2026: true, theory: false, practice: false, zh: false, exam: false },
+  p2026Ch: { gyak_2026: 'ch1', int_2026: 'ich1' },
   randomExam: null,
   drillTopic: 'grad_2d',
   drillProblems: [],
@@ -46,6 +50,7 @@ function serializeState() {
     theme: document.documentElement.getAttribute('data-theme') || 'light',
     route: STATE.route,
     accOpen: STATE.accOpen,
+    p2026Ch: STATE.p2026Ch,
     drillTopic: STATE.drillTopic,
     solved: STATE.solved,
     inputs: STATE.inputs,
@@ -82,6 +87,7 @@ function loadProgress() {
     else document.documentElement.setAttribute('data-theme', 'light');
     if (p.route && p.route.kind && p.route.id) STATE.route = p.route;
     if (p.accOpen) STATE.accOpen = Object.assign(STATE.accOpen, p.accOpen);
+    if (p.p2026Ch) STATE.p2026Ch = Object.assign(STATE.p2026Ch, p.p2026Ch);
     if (p.drillTopic) STATE.drillTopic = p.drillTopic;
     if (p.solved) STATE.solved = p.solved;
     if (p.inputs) STATE.inputs = p.inputs;
@@ -93,8 +99,18 @@ function loadProgress() {
   } catch (e) {}
 }
 
+function getPack2026AllExercises(packObj) {
+  if (!packObj) return [];
+  if (packObj.exercises) return packObj.exercises;
+  if (packObj.chapters) return packObj.chapters.flatMap(ch => ch.exercises);
+  return [];
+}
+
 function countTotalStaticExercises() {
   let total = 0;
+  if (APP_DATA.PACK_2026) {
+    for (const k of Object.keys(APP_DATA.PACK_2026)) total += getPack2026AllExercises(APP_DATA.PACK_2026[k]).length;
+  }
   for (const p of APP_DATA.PRACTICES) total += p.exercises.length;
   for (const z of APP_DATA.ZH_SETS) total += z.exercises.length;
   for (const e of APP_DATA.PAST_EXAMS) total += e.problems.length;
@@ -104,8 +120,8 @@ function countSolvedInList(list) { return list.filter(x => STATE.solved[x.id]).l
 
 function updateSidebarProgress() {
   const total = countTotalStaticExercises();
-  const done = Object.keys(STATE.solved).filter(k => !k.startsWith('rnd_') && !k.startsWith('drill_')).length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
+  const done = Object.keys(STATE.solved).filter(k => !k.startsWith('rnd_') && !k.startsWith('drill_') && !k.startsWith('var_')).length;
+  const pct = total ? Math.min(100, Math.round((done / total) * 100)) : 0;
   const num = document.getElementById('prog-num');
   const fill = document.getElementById('prog-fill');
   if (num) num.textContent = `${done} / ${total} (${pct}%)`;
@@ -116,6 +132,39 @@ function updateSidebarProgress() {
 function renderSidebarNav() {
   const r = STATE.route;
   const isAct = (kind, id) => (r.kind === kind && r.id === id) ? 'active' : '';
+
+  const p26 = APP_DATA.PACK_2026 || {};
+  const p26Row = (packId, badge, label) => {
+    const obj = p26[packId];
+    if (!obj) return '';
+    const allEx = getPack2026AllExercises(obj);
+    const done = countSolvedInList(allEx);
+    const meta = done ? `${done}/${allEx.length}` : `${allEx.length}`;
+    return `
+      <button class="nav-item ${isAct('p2026', packId)}" onclick="navigate('p2026', '${packId}')">
+        <span class="nav-idx">${badge}</span>
+        <span class="nav-item-label">${label}</span>
+        <span class="nav-item-meta">${meta}</span>
+      </button>
+    `;
+  };
+  const newestExams26 = APP_DATA.PAST_EXAMS.filter(e => e.id.startsWith('vizsga_2025') || e.id.startsWith('vizsga_2026'));
+  const p2026Items = `
+    ${p26Row('zh_2026_a', 'ZH-A', '2026 ZH A (11.10.)')}
+    ${p26Row('zh_2026_b', 'ZH-B', '2026 ZH B (11.10.)')}
+    ${p26Row('gyak_2026', 'GYAK', '2026 Gyakorló (1–8. fej.)')}
+    ${p26Row('int_2026', 'INT', '2026 Integrálás (1–7. fej.)')}
+    ${newestExams26.map((e, i) => {
+      const done = countSolvedInList(e.problems);
+      return `
+        <button class="nav-item ${isAct('exam', e.id)}" onclick="navigate('exam', '${e.id}')">
+          <span class="nav-idx">V${i + 1}</span>
+          <span class="nav-item-label">${e.date.replace('SZE Győr · ', '')} vizsga</span>
+          ${done ? `<span class="nav-item-meta">${done}/${e.problems.length}</span>` : ''}
+        </button>
+      `;
+    }).join('')}
+  `;
 
   const theoryItems = APP_DATA.THEORY.map(t => `
     <button class="nav-item ${isAct('theory', t.id)}" onclick="navigate('theory', '${t.id}')">
@@ -170,8 +219,8 @@ function renderSidebarNav() {
     </button>
   `;
 
-  const makeAcc = (key, title, count, bodyHtml) => `
-    <div class="nav-acc ${STATE.accOpen[key] ? 'open' : ''}" id="acc_${key}">
+  const makeAcc = (key, title, count, bodyHtml, extraCls = '') => `
+    <div class="nav-acc ${extraCls} ${STATE.accOpen[key] ? 'open' : ''}" id="acc_${key}">
       <button class="acc-trigger" onclick="toggleAcc('${key}')">
         <span class="acc-trigger-left">${CHEV_SVG}<span>${title}</span></span>
         <span class="acc-count">${count}</span>
@@ -188,10 +237,11 @@ function renderSidebarNav() {
       <span>3D Függvény-labor</span>
       <span class="nav-pill">3D</span>
     </button>
+    ${makeAcc('p2026', '★ 2026 Kiemelt (ZH·Gyak)', 4 + newestExams26.length, p2026Items, 'acc-priority')}
     ${makeAcc('theory', 'Elmélet (1–14. hét)', APP_DATA.THEORY.length, theoryItems)}
-    ${makeAcc('practice', 'Gyakorló modulok', APP_DATA.PRACTICES.length, pracItems)}
-    ${makeAcc('zh', 'Valódi ZH sorok', APP_DATA.ZH_SETS.length, zhItems)}
-    ${makeAcc('exam', 'Vizsgák & Generátor', APP_DATA.PAST_EXAMS.length + 2, examItems)}
+    ${makeAcc('practice', 'Tematikus modulok', APP_DATA.PRACTICES.length, pracItems)}
+    ${makeAcc('zh', 'Korábbi ZH sorok', APP_DATA.ZH_SETS.length, zhItems)}
+    ${makeAcc('exam', 'Összes Vizsga & RND', APP_DATA.PAST_EXAMS.length + 2, examItems)}
   `;
 }
 
@@ -205,7 +255,8 @@ function toggleAcc(key) {
 
 function navigate(kind, id) {
   STATE.route = { kind, id };
-  if (kind === 'theory') STATE.accOpen.theory = true;
+  if (kind === 'p2026') STATE.accOpen.p2026 = true;
+  else if (kind === 'theory') STATE.accOpen.theory = true;
   else if (kind === 'practice') STATE.accOpen.practice = true;
   else if (kind === 'zh') STATE.accOpen.zh = true;
   else if (kind === 'exam' || kind === 'drill') STATE.accOpen.exam = true;
@@ -531,11 +582,12 @@ function checkExercise(id, ctx) {
   if (res.ok) {
     card.querySelectorAll('input.math-in, select.math-sel').forEach(inp => inp.classList.add('cell-ok'));
     STATE.solved[id] = true;
+    if (ex._origId) STATE.solved[ex._origId] = true;
     renderSidebarNav();
     card.classList.add('solved');
     const b = document.getElementById('sbadge_' + id);
     if (b) b.style.display = 'inline-block';
-    const jb = document.getElementById('jbtn_' + id);
+    const jb = document.getElementById('jbtn_' + (ex._origId || id));
     if (jb) jb.classList.add('done');
   } else {
     if (res.badIndices) {
@@ -584,9 +636,10 @@ function toggleExerciseViz(id) {
   }
 }
 
-function renderExerciseCard(ex, ctx) {
+function buildExerciseCardInner(ex, origId, ctx, isVariant, pulse = false) {
   if (ex.type === 'mcq') return renderMcqCard(ex, ctx);
   ex._ctx = ctx || '';
+  ex._origId = origId;
   CURRENT_EX_MAP[ex.id] = ex;
   const isSolved = !!STATE.solved[ex.id];
   const vizSpec = ex.viz || null;
@@ -595,12 +648,13 @@ function renderExerciseCard(ex, ctx) {
   const vizLabel = !vizSpec ? '' : (is3DDefault ? '3D Interaktív felület' : (vizSpec.kind === 'func_1d' ? '2D / 3D Függvényábra' : 'Sorozat ábra'));
 
   return `
-    <div class="card ${isSolved ? 'solved' : ''}" id="card_${ex.id}">
+    <div class="card ${isSolved ? 'solved' : ''} ${pulse ? 'card-rerolled' : ''}" id="card_${ex.id}">
       <div class="card-head">
         <div class="card-title">
           <span class="idx-tag">${ex.num}.</span>
           <span>${ex.title}</span>
           ${ex.pts ? `<span class="pts-tag">${ex.pts} pont</span>` : ''}
+          ${isVariant ? '<span class="variant-tag">Új számokkal</span>' : ''}
         </div>
         <span class="solved-tag" id="sbadge_${ex.id}" style="display:${isSolved ? 'inline-block' : 'none'}">Megoldva</span>
       </div>
@@ -611,6 +665,8 @@ function renderExerciseCard(ex, ctx) {
         <button class="btn btn-primary" onclick="checkExercise('${ex.id}', '${ctx || ''}')">Ellenőrzés</button>
         <button class="btn btn-secondary" onclick="toggleSteps('${ex.id}', ${ex.steps.length})">Lépésről lépésre</button>
         ${vizSpec ? `<button class="btn" onclick="toggleExerciseViz('${ex.id}')">${vizLabel}</button>` : ''}
+        <button class="btn btn-reroll btn-sm" onclick="rerollCard('${origId}', '${ctx || ''}')" title="Ugyanennek a feladattípusnak a generálása új számokkal">↻ Új számokkal</button>
+        ${isVariant ? `<button class="btn btn-sm" onclick="restoreOriginalCard('${origId}', '${ctx || ''}')">Eredeti vissza</button>` : ''}
         <button class="btn btn-sm" onclick="clearExerciseInputs('${ex.id}')">Törlés</button>
       </div>
       <div class="feedback" id="fb_${ex.id}"></div>
@@ -632,15 +688,95 @@ function renderExerciseCard(ex, ctx) {
   `;
 }
 
+function renderExerciseCard(ex, ctx) {
+  if (ex.type === 'mcq') return renderMcqCard(ex, ctx);
+  const origId = ex.id;
+  ORIG_EX_MAP[origId] = ex;
+  CURRENT_VISIBLE_ORIG_IDS.push(origId);
+  const active = ACTIVE_VARIANTS[origId] || ex;
+  const isVariant = !!ACTIVE_VARIANTS[origId];
+  return `<div class="card-slot" id="slot_${origId}">${buildExerciseCardInner(active, origId, ctx, isVariant, false)}</div>`;
+}
+
+function rerollCard(origId, ctx) {
+  const origEx = ORIG_EX_MAP[origId];
+  if (!origEx || typeof generateVariantForExercise !== 'function') return;
+  const variant = generateVariantForExercise(origEx);
+  if (!variant) return;
+  ACTIVE_VARIANTS[origId] = variant;
+  const slot = document.getElementById('slot_' + origId);
+  if (!slot) return;
+  slot.innerHTML = buildExerciseCardInner(variant, origId, ctx, true, true);
+  bindAndRestoreInputs(slot);
+  renderMathIn(slot);
+}
+
+function restoreOriginalCard(origId, ctx) {
+  const origEx = ORIG_EX_MAP[origId];
+  if (!origEx) return;
+  delete ACTIVE_VARIANTS[origId];
+  const slot = document.getElementById('slot_' + origId);
+  if (!slot) return;
+  slot.innerHTML = buildExerciseCardInner(origEx, origId, ctx, false, true);
+  bindAndRestoreInputs(slot);
+  renderMathIn(slot);
+}
+
+function rerollVisibleSet(ctx) {
+  CURRENT_VISIBLE_ORIG_IDS.forEach(origId => rerollCard(origId, ctx));
+}
+
+function restoreVisibleSet(ctx) {
+  CURRENT_VISIBLE_ORIG_IDS.forEach(origId => {
+    if (ACTIVE_VARIANTS[origId]) restoreOriginalCard(origId, ctx);
+  });
+}
+
 // -------------------- VIEWS --------------------
 function renderHome() {
   const total = countTotalStaticExercises();
-  const done = Object.keys(STATE.solved).filter(k => !k.startsWith('rnd_') && !k.startsWith('drill_')).length;
+  const done = Object.keys(STATE.solved).filter(k => !k.startsWith('rnd_') && !k.startsWith('drill_') && !k.startsWith('var_')).length;
   return `
     <div class="doc-header">
       <div class="doc-kicker">Széchenyi István Egyetem · Győr · GKNB_MSTM062</div>
       <h1 class="doc-title">Matematikai Analízis — Vizsgafelkészítő</h1>
-      <p class="doc-lead">Teljes 1–14. heti elmélet, valódi SZE ZH-k és 2023–2026-os vizsgasorok, végtelen random feladat- és vizsgagenerátor, részletes AI-szintű lépésről lépésre levezetés és interaktív 3D/2D függvénymegjelenítő dr. Horváth Zoltán tematikája alapján.</p>
+      <p class="doc-lead">Teljes 1–14. heti elmélet, a legfrissebb <strong>2026-os ZH-k, gyakorlósorok és vizsgák</strong> külön kiemelve (minden feladatnál „↻ Új számokkal” gomb!), végtelen random generátor, AI-szintű levezetés és 3D/2D függvénymegjelenítő.</p>
+    </div>
+
+    <div class="priority-2026-banner">
+      <div class="priority-2026-head">
+        <h2 class="priority-2026-title">★ 2026-os Kiemelt ZH, Gyakorló &amp; Vizsga Anyag (Legfontosabb!)</h2>
+        <span class="priority-badge">2026 Legfrissebb · 151+ feladat</span>
+      </div>
+      <p style="margin:0 0 14px;font-size:0.89rem;color:var(--ink-2);">A legfrissebb 2026-os ZH-k és gyakorló feladatsorok minden egyes feladata pontos sorrendben. <strong>Minden feladatnál</strong> kattinthatsz az <code>↻ Új számokkal</code> gombra, hogy ugyanabból a típusból új számokkal gyakorolhass!</p>
+      <div class="dir-grid">
+        <button class="dir-card" onclick="navigate('p2026', 'zh_2026_a')">
+          <span class="dir-card-kicker">2026.11.10. · 6 feladat sorban</span>
+          <h3>2026 ZH A-csoport (+ Új számokkal)</h3>
+          <p>Exponenciális sorozat, ε–N, szinusz ábráról, $e^{4-x^2}$ konvexitás, 3D gradiens és $x^2-6xy+y^3$ szélsőérték.</p>
+        </button>
+        <button class="dir-card" onclick="navigate('p2026', 'zh_2026_b')">
+          <span class="dir-card-kicker">2026.11.10. · 6 feladat sorban</span>
+          <h3>2026 ZH B-csoport (+ Új számokkal)</h3>
+          <p>Hatvány-sorozat, ε–N, $\\cos(2x)/x+4$ burkolók, $e^x/(x+1)$ monotonitás, 3D gradiens és szélsőérték.</p>
+        </button>
+        <button class="dir-card" onclick="navigate('p2026', 'gyak_2026')">
+          <span class="dir-card-kicker">2026 Gyakorló · 1–8. fejezet · 57 feladat</span>
+          <h3>2026 Nagy Gyakorló Feladatsor</h3>
+          <p>Sorozatok (a–l), ε–N (a–e), grafikonok, Taylor (a–f), 8 teljes függvényvizsgálat, 3D gradiens, 3D Hesse és 5 optimalizálás.</p>
+        </button>
+        <button class="dir-card" onclick="navigate('p2026', 'int_2026')">
+          <span class="dir-card-kicker">2026 Integrálás · 1–7. fejezet · 82 feladat</span>
+          <h3>2026 Integrálszámítás Gyakorló</h3>
+          <p>Alapintegrálok, lineáris &amp; $u$-helyettesítés, határozott, 16 parciális, 12 improprius és 6 db 3D kettős integrál!</p>
+        </button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+        <button class="btn btn-sm" onclick="navigate('exam', 'vizsga_2025_12_19')">2025.12.19. Vizsga 1</button>
+        <button class="btn btn-sm" onclick="navigate('exam', 'vizsga_2026_01_08')">2026.01.08. Vizsga 2</button>
+        <button class="btn btn-sm" onclick="navigate('exam', 'vizsga_2026_01_16')">2026.01.16. Vizsga 3</button>
+        <button class="btn btn-sm btn-primary" onclick="navigate('exam', 'vizsga_2026_01_21')">2026.01.21. Vizsga 4 (ÚJ!)</button>
+      </div>
     </div>
 
     <div class="metric-strip">
@@ -783,7 +919,7 @@ function renderPracticePage(id) {
   const jumpStrip = `
     <div class="jump-strip">
       <span class="jump-label">Ugrás feladathoz (${pc.exercises.length} db):</span>
-      ${pc.exercises.map(ex => `<button class="jump-btn ${STATE.solved[ex.id] ? 'done' : ''}" id="jbtn_${ex.id}" onclick="document.getElementById('card_${ex.id}').scrollIntoView({behavior:'smooth'})">${ex.num}</button>`).join('')}
+      ${pc.exercises.map(ex => `<button class="jump-btn ${STATE.solved[ex.id] ? 'done' : ''}" id="jbtn_${ex.id}" onclick="document.getElementById('slot_${ex.id}').scrollIntoView({behavior:'smooth'})">${ex.num}</button>`).join('')}
     </div>
   `;
 
@@ -793,12 +929,120 @@ function renderPracticePage(id) {
       <h1 class="doc-title">${pc.title}</h1>
       <p class="doc-lead"><strong>Témakörök:</strong> ${pc.topics}</p>
     </div>
+    <div class="exam-toolbar" style="position:static;">
+      <div>
+        <div class="exam-meta-title">${pc.title}</div>
+        <div class="exam-meta-sub">Bármelyik feladatnál vagy az egész modulnál generálhatsz új számokat!</div>
+      </div>
+      <div class="toolbar-right">
+        <button class="btn btn-reroll btn-sm" onclick="rerollVisibleSet('${pc.id}')">↻ Teljes modul új számokkal</button>
+        <button class="btn btn-sm" onclick="restoreVisibleSet('${pc.id}')">Eredetiek vissza</button>
+      </div>
+    </div>
     ${jumpStrip}
     ${pc.exercises.map(ex => renderExerciseCard(ex, pc.id)).join('')}
     <div style="display:flex;justify-content:space-between;margin-top:24px;padding-top:16px;border-top:1px solid var(--border);gap:10px;flex-wrap:wrap;">
       ${prev ? `<button class="btn" onclick="navigate('practice', '${prev.id}')">Előző: ${prev.num}</button>` : '<span></span>'}
       ${next ? `<button class="btn btn-primary" onclick="navigate('practice', '${next.id}')">Következő: ${next.num}</button>` : `<button class="btn btn-primary" onclick="navigate('exam', 'random')">Tovább a Random Vizsgára</button>`}
     </div>
+  `;
+}
+
+function selectPack2026Chapter(packId, chId) {
+  STATE.p2026Ch[packId] = chId;
+  saveProgress(true);
+  renderApp();
+}
+
+function renderPack2026Page(id) {
+  const pack = (APP_DATA.PACK_2026 && APP_DATA.PACK_2026[id]) || APP_DATA.PACK_2026.zh_2026_a;
+
+  // Flat pack (2026 ZH A / 2026 ZH B)
+  if (pack.exercises) {
+    const done = countSolvedInList(pack.exercises);
+    return `
+      <div class="doc-header">
+        <div class="doc-kicker">★ 2026 Kiemelt Anyag · ${pack.date} · ${pack.exercises.length} feladat</div>
+        <h1 class="doc-title">${pack.title}</h1>
+        <p class="doc-lead">${pack.subtitle}</p>
+      </div>
+      <div class="exam-toolbar">
+        <div>
+          <div class="exam-meta-title">${pack.title}</div>
+          <div class="exam-meta-sub">Kész: ${done}/${pack.exercises.length} · Minden kártyán külön vagy egyben is generálhatsz új számokat!</div>
+        </div>
+        <div class="toolbar-right">
+          <button class="btn btn-reroll btn-sm" onclick="rerollVisibleSet('${pack.id}')">↻ Teljes ZH új számokkal</button>
+          <button class="btn btn-sm" onclick="restoreVisibleSet('${pack.id}')">Eredeti ZH vissza</button>
+          <button class="btn btn-secondary btn-sm" onclick="toggleFormulaModal(true)">Segédlet</button>
+        </div>
+      </div>
+      <div class="jump-strip">
+        <span class="jump-label">Feladatok sorrendben:</span>
+        ${pack.exercises.map(ex => `<button class="jump-btn ${STATE.solved[ex.id] ? 'done' : ''}" id="jbtn_${ex.id}" onclick="document.getElementById('slot_${ex.id}').scrollIntoView({behavior:'smooth'})">${ex.num}.</button>`).join('')}
+      </div>
+      ${pack.exercises.map(ex => renderExerciseCard(ex, pack.id)).join('')}
+      <div style="display:flex;justify-content:space-between;margin-top:24px;padding-top:16px;border-top:1px solid var(--border);gap:10px;flex-wrap:wrap;">
+        ${id === 'zh_2026_b' ? `<button class="btn" onclick="navigate('p2026', 'zh_2026_a')">← 2026 ZH A-csoport</button>` : '<span></span>'}
+        ${id === 'zh_2026_a' ? `<button class="btn btn-primary" onclick="navigate('p2026', 'zh_2026_b')">Tovább: 2026 ZH B-csoport →</button>` : `<button class="btn btn-primary" onclick="navigate('p2026', 'gyak_2026')">Tovább: 2026 Nagy Gyakorló →</button>`}
+      </div>
+    `;
+  }
+
+  // Chaptered pack (2026 Gyakorló 1-8, 2026 Integrálás 1-7)
+  const curChId = STATE.p2026Ch[id] || pack.chapters[0].id;
+  const allTotal = pack.chapters.reduce((s, c) => s + c.exercises.length, 0);
+  const allDone = pack.chapters.reduce((s, c) => s + countSolvedInList(c.exercises), 0);
+  const showAll = curChId === 'all';
+  const activeChapters = showAll ? pack.chapters : [pack.chapters.find(c => c.id === curChId) || pack.chapters[0]];
+  const curIdx = showAll ? -1 : pack.chapters.findIndex(c => c.id === activeChapters[0].id);
+  const prevCh = curIdx > 0 ? pack.chapters[curIdx - 1] : null;
+  const nextCh = (curIdx >= 0 && curIdx < pack.chapters.length - 1) ? pack.chapters[curIdx + 1] : null;
+  const visibleEx = activeChapters.flatMap(c => c.exercises);
+
+  return `
+    <div class="doc-header">
+      <div class="doc-kicker">★ 2026 Kiemelt Anyag · ${pack.date} · ${allTotal} feladat</div>
+      <h1 class="doc-title">${pack.title}</h1>
+      <p class="doc-lead">${pack.subtitle}</p>
+    </div>
+
+    <div class="jump-strip" style="gap:6px;">
+      <span class="jump-label" style="width:100%;margin-bottom:4px;">Fejezetek pontos sorrendben (Kész: ${allDone}/${allTotal}):</span>
+      ${pack.chapters.map(ch => `
+        <button class="jump-btn ${curChId === ch.id ? 'active-chip' : ''}" style="height:auto;padding:5px 9px;font-family:var(--font-sans);font-size:0.78rem;" onclick="selectPack2026Chapter('${id}', '${ch.id}')">${ch.short}</button>
+      `).join('')}
+      <button class="jump-btn ${showAll ? 'active-chip' : ''}" style="height:auto;padding:5px 9px;font-family:var(--font-sans);font-size:0.78rem;" onclick="selectPack2026Chapter('${id}', 'all')">Összes sorban (${allTotal})</button>
+    </div>
+
+    <div class="exam-toolbar">
+      <div>
+        <div class="exam-meta-title">${showAll ? `Összes fejezet sorban (${allTotal} feladat)` : activeChapters[0].title}</div>
+        <div class="exam-meta-sub">Minden egyes feladatnál generálhatsz új számokat (<code>↻ Új számokkal</code>), vagy itt egy kattintással az egész látható sorra!</div>
+      </div>
+      <div class="toolbar-right">
+        <button class="btn btn-reroll btn-sm" onclick="rerollVisibleSet('${id}')">↻ Látható sor új számokkal</button>
+        <button class="btn btn-sm" onclick="restoreVisibleSet('${id}')">Eredeti feladatok vissza</button>
+        <button class="btn btn-secondary btn-sm" onclick="toggleFormulaModal(true)">Segédlet</button>
+      </div>
+    </div>
+
+    <div class="jump-strip">
+      <span class="jump-label">Ugrás (${visibleEx.length} db):</span>
+      ${visibleEx.map(ex => `<button class="jump-btn ${STATE.solved[ex.id] ? 'done' : ''}" id="jbtn_${ex.id}" onclick="document.getElementById('slot_${ex.id}').scrollIntoView({behavior:'smooth'})">${ex.num}</button>`).join('')}
+    </div>
+
+    ${activeChapters.map(ch => `
+      ${showAll ? `<div class="chapter-header-bar"><h2>${ch.title}</h2><span class="acc-count">${ch.exercises.length} feladat</span></div>` : ''}
+      ${ch.exercises.map(ex => renderExerciseCard(ex, id)).join('')}
+    `).join('')}
+
+    ${!showAll ? `
+      <div style="display:flex;justify-content:space-between;margin-top:24px;padding-top:16px;border-top:1px solid var(--border);gap:10px;flex-wrap:wrap;">
+        ${prevCh ? `<button class="btn" onclick="selectPack2026Chapter('${id}', '${prevCh.id}')">← Előző: ${prevCh.short}</button>` : '<span></span>'}
+        ${nextCh ? `<button class="btn btn-primary" onclick="selectPack2026Chapter('${id}', '${nextCh.id}')">Következő: ${nextCh.short} →</button>` : `<button class="btn btn-primary" onclick="navigate('p2026', '${id === 'gyak_2026' ? 'int_2026' : 'zh_2026_a'}')">${id === 'gyak_2026' ? 'Tovább: 2026 Integrálás Gyakorló →' : 'Vissza: 2026 ZH A →'}</button>`}
+      </div>
+    ` : ''}
   `;
 }
 
@@ -857,7 +1101,7 @@ function renderExamPage(id) {
         <button class="btn btn-sm" id="timer-toggle-btn" onclick="toggleTimer()">${STATE.timerRunning ? 'Szünet' : 'Indítás'}</button>
         <button class="btn btn-sm" onclick="resetTimer()">Nullázás</button>
         <button class="btn btn-secondary btn-sm" onclick="toggleFormulaModal(true)">Segédlet</button>
-        ${id === 'random' ? `<button class="btn btn-primary btn-sm" onclick="regenerateRandomExam()">Új random vizsga</button>` : ''}
+        ${id === 'random' ? `<button class="btn btn-primary btn-sm" onclick="regenerateRandomExam()">Új random vizsga</button>` : `<button class="btn btn-reroll btn-sm" onclick="rerollVisibleSet('${id}')">↻ Vizsga új számokkal</button><button class="btn btn-sm" onclick="restoreVisibleSet('${id}')">Eredeti vissza</button>`}
       </div>
     </div>
 
@@ -1136,6 +1380,8 @@ function bindAndRestoreInputs(container) {
 function renderApp() {
   CURRENT_EX_MAP = {};
   CURRENT_MCQ_MAP = {};
+  ORIG_EX_MAP = {};
+  CURRENT_VISIBLE_ORIG_IDS = [];
   ACTIVE_VIZ.clear();
   renderSidebarNav();
 
@@ -1143,6 +1389,7 @@ function renderApp() {
   const { kind, id } = STATE.route;
   let html = '';
   if (kind === 'home') html = renderHome();
+  else if (kind === 'p2026') html = renderPack2026Page(id);
   else if (kind === 'lab') html = renderLabPage();
   else if (kind === 'theory') html = renderTheoryPage(id);
   else if (kind === 'practice') html = renderPracticePage(id);

@@ -621,6 +621,68 @@ code {
   background: var(--surface-2); border: 1px solid var(--border); padding: 1px 4px; border-radius: 3px;
 }
 
+/* 2026 Priority Section & Per-Card Reroll Styling */
+.nav-acc.acc-priority {
+  border-top: 1px solid var(--accent-line);
+  background: var(--accent-wash);
+  border-radius: var(--radius-sm);
+  margin: 4px 0 6px;
+  padding: 6px 4px;
+}
+.nav-acc.acc-priority .acc-trigger { color: var(--accent); }
+.nav-acc.acc-priority .acc-count {
+  background: var(--accent); color: #FFFFFF; border-color: var(--accent); font-weight: 600;
+}
+.priority-2026-banner {
+  background: var(--surface);
+  backdrop-filter: blur(8px);
+  border: 1.5px solid var(--accent-line);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  margin-bottom: 24px;
+}
+.priority-2026-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px; margin-bottom: 12px;
+}
+.priority-2026-title {
+  font-family: var(--font-serif); font-size: 1.24rem; font-weight: 700;
+  margin: 0; color: var(--ink);
+}
+.priority-badge {
+  font-family: var(--font-mono); font-size: 0.68rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em;
+  padding: 2px 7px; border-radius: 3px;
+  background: var(--accent); color: #FFFFFF;
+}
+.variant-tag {
+  font-family: var(--font-mono); font-size: 0.67rem; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 2px 6px; border-radius: 3px;
+  background: var(--warn-wash); border: 1px solid var(--warn-line); color: var(--warn);
+}
+.btn-reroll {
+  background: var(--accent-wash); border-color: var(--accent-line); color: var(--accent);
+}
+.btn-reroll:hover { background: var(--accent); color: #FFFFFF; border-color: var(--accent); }
+.card-slot { margin-bottom: 18px; }
+.card-slot > .card { margin-bottom: 0; }
+@keyframes cardPulse {
+  0% { opacity: 0.45; transform: translateY(3px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.card-rerolled { animation: cardPulse 0.28s var(--ease) both; }
+.chapter-header-bar {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  padding: 12px 16px; margin: 22px 0 14px;
+  background: var(--surface-2); border: 1px solid var(--border); border-left: 3px solid var(--accent);
+  border-radius: var(--radius-sm);
+}
+.chapter-header-bar h2 {
+  font-family: var(--font-serif); margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--ink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   html, body { animation: none !important; }
   #bg-anim-canvas { display: none !important; }

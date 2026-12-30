@@ -487,10 +487,130 @@ window.APP_DATA.PAST_EXAMS = [
     ]
   },
 
-  // -------------------- VIZSGA 4 (2023.12.20. — Kvantorok + Torta!) --------------------
+  // -------------------- VIZSGA 4 (2026.01.21. — vizsga4.pdf, 8 feladat!) --------------------
+  {
+    id: 'vizsga_2026_01_21',
+    title: 'Vizsga 4 — 2026. január 21.',
+    date: 'SZE Győr · 2026.01.21.',
+    subtitle: 'Legfrissebb valódi 2026-os vizsgasor (vizsga4.pdf): gyökös & n²-es sorozat, ε–N, grafikonvázolás, Taylor √(3-x) + garantált hiba, 2x+e^(-2x), improprius & parciális integrál, 3D gradiens és 3D szélsőérték!',
+    problems: [
+      {
+        id: 'v26_4_1', num: 1, pts: 10, genKind: 'seq_radical', title: 'Sorozatok határértéke (konjugált & $n^2$-es kitevő)',
+        prompt: 'a) $a_n = \\sqrt{n^2 + n + 1} - n, \\quad \\lim_{n\\to\\infty} a_n = ?$<br>b) $b_n = \\left(\\frac{3n + 2}{3n + 1}\\right)^{n^2}, \\quad \\lim_{n\\to\\infty} b_n = ?$',
+        type: 'numbers',
+        fields: [{ label: 'a) $\\lim a_n$', val: 0.5 }, { label: 'b) $\\lim b_n$ (`inf`)', val: Infinity }],
+        viz: { kind: 'sequence', fn: n => Math.sqrt(n * n + n + 1) - n, limit: 0.5, epsBand: 0.08, nStart: 1, nEnd: 24 },
+        steps: [
+          { title: '1. a) Konjugálttal bővítés', body: '$a_n = \\frac{n+1}{\\sqrt{n^2+n+1}+n} \\xrightarrow{\\div n} \\frac{1}{1+1} = \\mathbf{\\frac{1}{2}}$.' },
+          { title: '2. b) Vigyázz az $n^2$ kitevőre!', body: '$\\frac{3n+2}{3n+1} = 1 + \\frac{1}{3n+1}$. A kitevővel szorozva: $u_n\\cdot v_n = \\frac{n^2}{3n+1} \\to +\\infty \\implies b_n \\to e^{+\\infty} = \\mathbf{+\\infty}$!', why: 'Ha csak $n$ lenne a kitevő, $e^{1/3}$ lenne, de $n^2$ miatt a kitevő túlnövi a nevezőt!' }
+        ]
+      },
+      {
+        id: 'v26_4_2', num: 2, pts: 10, genKind: 'seq_eps_n', title: 'Monotonitás, határérték és $\\varepsilon$–$N$ küszöbindex',
+        prompt: 'Állapítsa meg az $a_n = \\frac{2n + 1}{n + 2}$ sorozat monotonitását $n \\ge 1$ esetén, határozza meg $A$ határértékét, és adjon $N$-et $\\varepsilon = 0.01$-hez!',
+        type: 'multipart',
+        parts: [
+          { kind: 'select', label: 'Monotonitás:', val: 'inc', options: [{ v: 'inc', t: 'Szigorúan monoton növekvő' }, { v: 'dec', t: 'Szigorúan monoton csökkenő' }] },
+          { kind: 'num', label: 'Határérték $A$', val: 2 },
+          { kind: 'num', label: 'Küszöbindex $N$ (min. 299)', minValid: 299 }
+        ],
+        viz: { kind: 'sequence', fn: n => (2 * n + 1) / (n + 2), limit: 2, epsBand: 0.15, nStart: 1, nEnd: 28 },
+        steps: [
+          { title: '1. Monotonitás', body: '$a_{n+1} - a_n = \\frac{2n+3}{n+3} - \\frac{2n+1}{n+2} = \\frac{3}{(n+3)(n+2)} > 0 \\implies$ szigorúan monoton növekvő.' },
+          { title: '2. Határérték és küszöbindex', body: '$A = \\mathbf{2}$. $|a_n - 2| = \\frac{3}{n+2} < 0.01 \\iff n+2 > 300 \\iff n > 298 \\implies \\mathbf{N = 299}$.' }
+        ]
+      },
+      {
+        id: 'v26_4_3', num: 3, pts: 8, genKind: 'func_graph_limits', title: 'Grafikonvázolás határértékekből',
+        prompt: 'Vázolja az $f$ függvény grafikonját: $\\mathcal{D}_f = \\mathbb{R}\\setminus\\{2\\}$, $\\lim_{x\\to -\\infty} f(x) = 3$, $\\lim_{x\\to 2^-} f(x) = -\\infty$, $\\lim_{x\\to 2^+} f(x) = 0$, $\\lim_{x\\to +\\infty} f(x) = 1$. Adja meg az aszimptotákat!',
+        type: 'multipart',
+        parts: [
+          { kind: 'num', label: 'Függőleges aszimptota (balról) $x =$', val: 2 },
+          { kind: 'num', label: 'Bal vízszintes aszimptota $y =$', val: 3 },
+          { kind: 'num', label: 'Jobb vízszintes aszimptota $y =$', val: 1 }
+        ],
+        viz: { kind: 'func_1d', fn: x => x < 2 ? 3 + 1 / (x - 2) : 1 - Math.exp(-(x - 2)), vAsym: [2], hAsym: [1, 3], xRange: [-5, 7], yRange: [-6, 5], points: [{ x: 2, y: 0, label: 'jobb határ (2,0)', color: 'warn' }] },
+        steps: [{ title: '1. Aszimptoták és viselkedés $x=2$-nél', body: 'Balról ($x\\to 2^-$) $-\\infty$-be megy (függőleges aszimptota $\\mathbf{x=2}$), jobbról ($x\\to 2^+$) a véges $0$-hoz tart (üres karika $(2,0)$-ban!). Vízszintes aszimptoták: balra $\\mathbf{y=3}$, jobbra $\\mathbf{y=1}$.' }]
+      },
+      {
+        id: 'v26_4_4', num: 4, pts: 10, genKind: 'taylor', title: 'Taylor $T_2$ és garantált hiba: $f(x) = \\sqrt{3-x}$, $x_0 = -1$',
+        prompt: 'Közelítse az $f(x) = \\sqrt{3 - x}$ függvényt $x_0 = -1$ körül másodrendű Taylor-polinommal, számítsa ki $T_2(2)$-t, és adjon garantált felső becslést a hibára az $x = 2$ pontban!',
+        type: 'multipart',
+        parts: [
+          { kind: 'expr', label: '$T_2(x) =$', answerExpr: '2 - (x+1)/4 - (x+1)^2/64', domain: [-2, 2], placeholder: 'pl. 2 - (x+1)/4 - (x+1)^2/64' },
+          { kind: 'num', label: '$T_2(2) =$', val: 71 / 64, tol: 1e-4 },
+          { kind: 'num', label: 'Felső becslés $|R_2(2)| \\le$', upperBound: true, exactErr: 7 / 64, maxAllowed: 2.5, placeholder: 'pl. 27/16' }
+        ],
+        viz: { kind: 'func_1d', expr: 'sqrt(3-x)', fn2: '2-(x+1)/4-(x+1)^2/64', fn2Dashed: true, xRange: [-3, 2.9], yRange: [0, 3], points: [{ x: -1, y: 2, label: 'x₀=-1', color: 'ok' }, { x: 2, y: 1, label: 'x=2', color: 'warn' }] },
+        steps: [
+          { title: '1. Deriváltak $x_0 = -1$-ben', body: '$f(-1)=2, f\'(-1)=-\\frac{1}{4}, f\'\'(-1)=-\\frac{1}{32} \\implies T_2(x) = \\mathbf{2 - \\frac{x+1}{4} - \\frac{(x+1)^2}{64}}$.' },
+          { title: '2. $T_2(2)$ és garantált hibabecslés', body: '$T_2(2) = 2 - \\frac{3}{4} - \\frac{9}{64} = \\mathbf{\\frac{71}{64}} \\approx 1.1094$ (pontos: $\\sqrt{1}=1$).<br>$[-1, 2]$-n $3-\\xi \\ge 1 \\implies |f\'\'\'(\\xi)| = \\frac{3}{8(3-\\xi)^{5/2}} \\le \\frac{3}{8} \\implies |R_2(2)| \\le \\frac{3/8}{6}\\cdot 3^3 = \\mathbf{\\frac{27}{16} = 1.6875}$.' }
+        ]
+      },
+      {
+        id: 'v26_4_5', num: 5, pts: 14, genKind: 'full_analysis', title: 'Teljes függvényvizsgálat: $f(x) = 2x + e^{-2x}$',
+        prompt: 'Végezzen teljes függvényvizsgálatot az $$f(x) = 2x + e^{-2x}$$ függvényen! Adja meg a globális minimumhelyet, minimumértéket és konvexitását!',
+        type: 'multipart',
+        parts: [
+          { kind: 'num', label: 'Globális minimumhely', val: 0 },
+          { kind: 'num', label: 'Globális minimumérték', val: 1 },
+          { kind: 'select', label: 'Konvexitás $\\mathbb{R}$-en:', val: 'convex', options: [{ v: 'convex', t: 'Mindenütt szigorúan konvex (f\'\' > 0)' }, { v: 'concave', t: 'Mindenütt konkáv' }] }
+        ],
+        viz: { kind: 'func_1d', expr: '2*x+exp(-2*x)', xRange: [-1.5, 3], yRange: [0, 8], points: [{ x: 0, y: 1, label: 'min(0,1)', color: 'ok' }] },
+        steps: [
+          { title: '1. Első derivált', body: '$f\'(x) = 2 - 2e^{-2x} = 0 \\implies x = \\mathbf{0}$, $f(0) = \\mathbf{1}$ (globális minimum, $\\lim_{x\\to\\pm\\infty} f = +\\infty$).' },
+          { title: '2. Konvexitás és értékkészlet', body: '$f\'\'(x) = 4e^{-2x} > 0 \\implies$ mindenütt szigorúan konvex, $\\mathcal{R}_f = [1, \\infty)$.' }
+        ]
+      },
+      {
+        id: 'v26_4_6', num: 6, pts: 12, genKind: 'int_parts_ln', title: 'Improprius és parciális integrál',
+        prompt: 'Határozza meg az alábbi integrálokat!<br>a) $\\int_{-\\infty}^0 x e^x\\,dx = ?$ $\\qquad$ b) $\\int x^2 \\ln x\\,dx = ?$',
+        type: 'multipart',
+        parts: [
+          { kind: 'num', label: 'a) Improprius integrál', val: -1 },
+          { kind: 'antideriv', label: 'b) Primitív függvény', answerExpr: 'x^3/3*ln(x) - x^3/9', domain: [0.5, 3], placeholder: 'pl. x^3/3*ln(x) - x^3/9' }
+        ],
+        steps: [
+          { title: '1. a) Parciális + határérték $a\\to -\\infty$', body: '$\\lim_{a\\to -\\infty}[(x-1)e^x]_a^0 = (-1) - 0 = \\mathbf{-1}$ (mert $\\lim_{a\\to -\\infty} a e^a = 0$).' },
+          { title: '2. b) Parciális integrálás ($f=\\ln x, g\'=x^2$)', body: '$\\mathbf{\\frac{x^3}{3}\\ln x - \\frac{x^3}{9} + C}$.' }
+        ]
+      },
+      {
+        id: 'v26_4_7', num: 7, pts: 10, genKind: 'grad_2d', title: 'Kétváltozós tartomány és gradiens: $\\sqrt{2x+4y+1}$ (3D!)',
+        prompt: 'Adott az $f(x,y) = \\sqrt{2x + 4y + 1}$ függvény és a $P(2, -1)$ pont. Határozza meg $\\nabla f(2, -1)$-et és a <strong>legnagyobb növekedés</strong> irányát!',
+        type: 'multipart',
+        parts: [
+          { kind: 'vec2', label: '$\\nabla f(2, -1) =$', val: [1, 2] },
+          { kind: 'dir2', label: 'Legnagyobb növekedés iránya', val: [1, 2] }
+        ],
+        viz: { kind: 'surface_3d', expr: 'sqrt(2*x+4*y+1)', domainCheck: (x, y) => 2 * x + 4 * y + 1 >= 0.05, xRange: [-1, 5], yRange: [-2.5, 2], zCap: 5, pointP: [2, -1], grad: [1, 2] },
+        steps: [
+          { title: '1. Értelmezési tartomány és $P$', body: '$2x+4y+1 \\ge 0$ (zárt félsík). $P(2,-1)$-ben $4-4+1 = 1 > 0$ (belső pont!).' },
+          { title: '2. Gradiens', body: '$f_x = \\frac{1}{\\sqrt{2x+4y+1}} = \\mathbf{1}$, $f_y = \\frac{2}{\\sqrt{2x+4y+1}} = \\mathbf{2}$. Nő: $v_1+2v_2>0$. Legnagyobb növekedés: $\\mathbf{(1/\\sqrt{5}, 2/\\sqrt{5})}$.' }
+        ]
+      },
+      {
+        id: 'v26_4_8', num: 8, pts: 12, genKind: 'extrema_2d', title: 'Kétváltozós szélsőérték (3D!)',
+        prompt: 'Határozza meg az $$f(x, y) = 2y^3 - 6xy + 3x^2 - 30y - 42x + 1$$ függvény lokális minimumhelyét és nyeregpontját!',
+        hint: 'Az eredeti 2026.01.21-es PDF-ben nyomdahibából kétszer szerepelt a $-30y$ tag — itt a javított, szép egész gyökű alakkal számolunk!',
+        type: 'multipart',
+        parts: [
+          { kind: 'vec2', label: 'Lokális minimumhely', val: [11, 4] },
+          { kind: 'vec2', label: 'Nyeregpont', val: [4, -3] }
+        ],
+        viz: { kind: 'surface_3d', expr: '2*y^3 - 6*x*y + 3*x^2 - 30*y - 42*x + 1', xRange: [1, 14], yRange: [-5, 6], zCap: 900, critPoints: [{ x: 11, y: 4, kind: 'min', label: 'MIN(11,4)' }, { x: 4, y: -3, kind: 'saddle', label: 'NYEREG(4,-3)' }] },
+        steps: [
+          { title: '1. Stacionárius pontok', body: '$f_x = 6x-6y-42=0 \\implies x=y+7$. $f_y = 6y^2-6x-30=0 \\implies 6(y^2-y-12)=0 \\implies y=4$ vagy $y=-3$. Pontok: $(11,4)$ és $(4,-3)$.' },
+          { title: '2. Hesse-mátrix', body: '$f_{xx}=6, f_{xy}=-6, f_{yy}=12y \\implies D = 72y - 36$.<br>• $(11,4)$: $D=252>0, f_{xx}=6>0 \\implies$ <strong>lokális minimum</strong>!<br>• $(4,-3)$: $D=-252<0 \\implies$ <strong>nyeregpont</strong>!' }
+        ]
+      }
+    ]
+  },
+
+  // -------------------- VIZSGA 5 (2023.12.20. — Kvantorok + Torta!) --------------------
   {
     id: 'vizsga_2023_12_20',
-    title: 'Vizsga 4 — 2023. december 20. (Kvantorok & Optimalizálás)',
+    title: 'Vizsga 5 — 2023. december 20. (Kvantorok & Optimalizálás)',
     date: 'SZE Győr · 2023.12.20.',
     subtitle: 'Valódi vizsgasor (vizsga2_20231220.pdf): kvantoros sorozat-jellemzés, érintő külső pontból, teljes vizsgálat (x²-1)/x³, t=∛x helyettesítés, 2-változós szélsőérték.',
     problems: [
