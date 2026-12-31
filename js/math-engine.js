@@ -546,3 +546,95 @@ function renderMathIn(el) {
     }
   }
 }
+
+// ============================================================
+// INLINE EXAM-STYLE SVG GRAPH RENDERER FOR SIN / COS READING PROBLEMS
+// Draws a crisp SZE ZH TikZ-style coordinate plane with exact 1-period curve
+// ============================================================
+function renderTrigGraphSVG(spec) {
+  const { fn, xStart, xEnd, yMin, yMax, xStartLabel, xEndLabel } = spec;
+  const W = 440, H = 235;
+  const padL = 44, padR = 30, padT = 24, padB = 34;
+
+  // Ensure origin (0, 0) is comfortably inside the viewport so both axes show cleanly
+  const spanX = Math.max(1e-6, xEnd - xStart);
+  const spanY = Math.max(1e-6, yMax - yMin);
+  const vxMin = Math.min(0, xStart) - spanX * 0.14;
+  const vxMax = Math.max(0, xEnd) + spanX * 0.16;
+  const vyMin = Math.min(0, yMin) - spanY * 0.16;
+  const vyMax = Math.max(0, yMax) + spanY * 0.18;
+
+  const sx = x => padL + ((x - vxMin) / (vxMax - vxMin)) * (W - padL - padR);
+  const sy = y => H - padB - ((y - vyMin) / (vyMax - vyMin)) * (H - padT - padB);
+
+  const x0 = sx(0), y0 = sy(0);
+  const xS = sx(xStart), xE = sx(xEnd);
+  const yLo = sy(yMin), yHi = sy(yMax);
+
+  // Sample 180 smooth points on [xStart, xEnd]
+  const N = 180;
+  let d = '';
+  for (let i = 0; i <= N; i++) {
+    const t = xStart + (i / N) * (xEnd - xStart);
+    const val = fn(t);
+    const px = sx(t).toFixed(2), py = sy(val).toFixed(2);
+    d += (i === 0 ? `M ${px} ${py}` : ` L ${px} ${py}`);
+  }
+
+  const fmtTick = v => {
+    if (Math.abs(v) < 1e-9) return '0';
+    return Number.isInteger(v) ? String(v) : String(+v.toFixed(2));
+  };
+  const lblS = xStartLabel || fmtTick(xStart);
+  const lblE = xEndLabel || fmtTick(xEnd);
+  const lblMin = fmtTick(yMin);
+  const lblMax = fmtTick(yMax);
+
+  // Place x-tick labels below axis (avoid colliding with y-axis if xStart or xEnd == 0)
+  const xSOff = Math.abs(xStart) < 1e-6 ? -11 : 0;
+  const xEOff = Math.abs(xEnd) < 1e-6 ? 11 : 0;
+  // Place y-tick labels to the left of y-axis
+  const yMinOff = Math.abs(yMin) < 1e-6 ? 12 : 4;
+  const yMaxOff = Math.abs(yMax) < 1e-6 ? -6 : 4;
+
+  // Optional subtle dashed horizontal guides at yMin & yMax across [xStart, xEnd]
+  return `
+    <div class="trig-svg-box">
+      <svg viewBox="0 0 ${W} ${H}" class="trig-svg" role="img" aria-label="Szinusz vagy koszinusz függvény grafikonja egy perióduson">
+        <!-- Subtle horizontal guide lines for yMin and yMax -->
+        <line x1="${Math.min(x0, xS).toFixed(1)}" y1="${yHi.toFixed(1)}" x2="${Math.max(x0, xE).toFixed(1)}" y2="${yHi.toFixed(1)}" stroke="currentColor" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="4 4"/>
+        <line x1="${Math.min(x0, xS).toFixed(1)}" y1="${yLo.toFixed(1)}" x2="${Math.max(x0, xE).toFixed(1)}" y2="${yLo.toFixed(1)}" stroke="currentColor" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="4 4"/>
+        <!-- Subtle vertical end-of-period drop guides -->
+        <line x1="${xS.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${xS.toFixed(1)}" y2="${sy(fn(xStart)).toFixed(1)}" stroke="currentColor" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 3"/>
+        <line x1="${xE.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${xE.toFixed(1)}" y2="${sy(fn(xEnd)).toFixed(1)}" stroke="currentColor" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 3"/>
+
+        <!-- Axes -->
+        <line x1="${padL - 10}" y1="${y0.toFixed(1)}" x2="${W - padR + 12}" y2="${y0.toFixed(1)}" stroke="currentColor" stroke-opacity="0.65" stroke-width="1.3"/>
+        <polygon points="${W - padR + 15},${y0.toFixed(1)} ${W - padR + 7},${(y0 - 3.5).toFixed(1)} ${W - padR + 7},${(y0 + 3.5).toFixed(1)}" fill="currentColor" fill-opacity="0.65"/>
+        <line x1="${x0.toFixed(1)}" y1="${H - padB + 10}" x2="${x0.toFixed(1)}" y2="${padT - 10}" stroke="currentColor" stroke-opacity="0.65" stroke-width="1.3"/>
+        <polygon points="${x0.toFixed(1)},${padT - 14} ${(x0 - 3.5).toFixed(1)},${padT - 6} ${(x0 + 3.5).toFixed(1)},${padT - 6}" fill="currentColor" fill-opacity="0.65"/>
+
+        <!-- Axis labels -->
+        <text x="${W - padR + 6}" y="${(y0 - 9).toFixed(1)}" fill="currentColor" font-family="Georgia, 'Source Serif 4', serif" font-style="italic" font-size="14">x</text>
+        <text x="${(x0 + 10).toFixed(1)}" y="${padT + 2}" fill="currentColor" font-family="Georgia, 'Source Serif 4', serif" font-style="italic" font-size="14">y</text>
+
+        <!-- X ticks -->
+        <line x1="${xS.toFixed(1)}" y1="${(y0 - 4).toFixed(1)}" x2="${xS.toFixed(1)}" y2="${(y0 + 4).toFixed(1)}" stroke="currentColor" stroke-opacity="0.7" stroke-width="1.2"/>
+        <text x="${(xS + xSOff).toFixed(1)}" y="${(y0 + 19).toFixed(1)}" text-anchor="middle" fill="currentColor" font-family="'IBM Plex Mono', monospace" font-size="12.5" font-weight="600">${lblS}</text>
+
+        <line x1="${xE.toFixed(1)}" y1="${(y0 - 4).toFixed(1)}" x2="${xE.toFixed(1)}" y2="${(y0 + 4).toFixed(1)}" stroke="currentColor" stroke-opacity="0.7" stroke-width="1.2"/>
+        <text x="${(xE + xEOff).toFixed(1)}" y="${(y0 + 19).toFixed(1)}" text-anchor="middle" fill="currentColor" font-family="'IBM Plex Mono', monospace" font-size="12.5" font-weight="600">${lblE}</text>
+
+        <!-- Y ticks (yMax & yMin) -->
+        <line x1="${(x0 - 4).toFixed(1)}" y1="${yHi.toFixed(1)}" x2="${(x0 + 4).toFixed(1)}" y2="${yHi.toFixed(1)}" stroke="currentColor" stroke-opacity="0.7" stroke-width="1.2"/>
+        <text x="${(x0 - 8).toFixed(1)}" y="${(yHi + yMaxOff).toFixed(1)}" text-anchor="end" fill="currentColor" font-family="'IBM Plex Mono', monospace" font-size="12.5" font-weight="600">${lblMax}</text>
+
+        <line x1="${(x0 - 4).toFixed(1)}" y1="${yLo.toFixed(1)}" x2="${(x0 + 4).toFixed(1)}" y2="${yLo.toFixed(1)}" stroke="currentColor" stroke-opacity="0.7" stroke-width="1.2"/>
+        <text x="${(x0 - 8).toFixed(1)}" y="${(yLo + yMinOff).toFixed(1)}" text-anchor="end" fill="currentColor" font-family="'IBM Plex Mono', monospace" font-size="12.5" font-weight="600">${lblMin}</text>
+
+        <!-- Exact 1-period curve -->
+        <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  `;
+}

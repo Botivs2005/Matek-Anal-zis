@@ -641,6 +641,22 @@ code {
 .extra-rnd-zone:not(:empty) {
   margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px dashed var(--accent-line);
 }
+.trig-svg-box {
+  margin: 12px auto 4px;
+  max-width: 470px;
+  padding: 10px 14px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  display: flex;
+  justify-content: center;
+}
+.trig-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
 .priority-2026-banner {
   background: var(--surface);
   backdrop-filter: blur(8px);

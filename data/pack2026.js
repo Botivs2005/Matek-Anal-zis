@@ -45,10 +45,11 @@ window.APP_DATA.PACK_2026.zh_2026_a = {
       ]
     },
     {
-      id: 'z26a_3', num: 3, genKind: 'sine_transform', title: 'Szinuszfüggvény képlete ábra alapján (ZH A · 3. feladat)',
-      prompt: 'Egy szinuszfüggvény lineáris transzformáltjának egy teljes periódusa az $x \\in [-2, 2]$ intervallumon látható: maximuma $f(-1) = 9$, minimuma $f(1) = -3$, és $f(-2)=f(0)=f(2)=3$. Határozza meg $f(x)$ képletét!',
+      id: 'z26a_3', num: 3, genKind: 'sine_transform', title: 'Szinuszfüggvény leolvasása ábráról (ZH A · 3. feladat)',
+      prompt: 'Az ábrán a szinuszfüggvény lineáris transzformációjával keletkező $f$ függvény egy periódusa látható. Mi $f$ képlete?' + renderTrigGraphSVG({ fn: x => -6 * Math.sin((Math.PI / 2) * x) + 3, xStart: -2, xEnd: 2, yMin: -3, yMax: 9 }),
       type: 'expr', answerExpr: '-6*sin(pi/2*x) + 3', domain: [-2, 2],
       placeholder: 'pl. -6*sin(pi/2*x) + 3',
+      hint: 'Bármely ekvivalens `sin(...)` vagy `cos(...)` képlet elfogadott! Kattints az „↻ Új számokkal” gombra új szinusz/koszinusz ábrához!',
       viz: {
         kind: 'func_1d', expr: '-6*sin(pi/2*x)+3', hAsym: [3], xRange: [-2.5, 2.5], yRange: [-5, 11],
         points: [{ x: -1, y: 9, label: 'max(-1,9)', color: 'ok' }, { x: 1, y: -3, label: 'min(1,-3)', color: 'err' }, { x: 0, y: 3, label: '(0,3)', color: 'warn' }]
@@ -424,9 +425,9 @@ window.APP_DATA.PACK_2026.gyak_2026 = {
       ]
     },
 
-    // ---------- CH 3: GRAFIKON, TRANSZFORMÁCIÓK, INVERZ (8) ----------
+    // ---------- CH 3: GRAFIKON, TRANSZFORMÁCIÓK, INVERZ (10) ----------
     {
-      id: 'ch3', num: '3. fejezet', short: '3. Grafikon & Inverz (8)', title: '3. Függvények grafikonja, transzformációk és inverz függvény',
+      id: 'ch3', num: '3. fejezet', short: '3. Grafikon & Sin/Cos (10)', title: '3. Függvények grafikonja, transzformációk, sin/cos leolvasása és inverz',
       exercises: [
         {
           id: 'g26_3_1', num: '3.1', genKind: 'func_graph_limits', title: 'Grafikonvázolás határértékekből ($x=2$ aszimptota)',
@@ -502,6 +503,30 @@ window.APP_DATA.PACK_2026.gyak_2026 = {
           steps: [
             { title: '1. Paraméterek', body: '$A = \\frac{5 - (-1)}{2} = \\mathbf{3}$, $D = \\frac{5 + (-1)}{2} = \\mathbf{2}$, $T = \\mathbf{4} \\implies \\omega = \\frac{2\\pi}{4} = \\frac{\\pi}{2}$.' },
             { title: '2. Képlet', body: '$f(x) = 2 + 3\\cos\\left(\\frac{\\pi}{2}(x-1)\\right) = \\mathbf{2 + 3\\sin\\left(\\frac{\\pi}{2}x\\right)}$. (Ellenőrzés: $f(1)=2+3=5$, $f(3)=2-3=-1$ ✓!)' }
+          ]
+        },
+        {
+          id: 'g26_3_5b', num: '3.5(b)', genKind: 'sine_transform', title: 'Szinusz leolvasása ábráról (ZH A 3. mintapélda)',
+          prompt: 'Az ábrán a szinuszfüggvény lineáris transzformációjával keletkező $f$ függvény egy periódusa látható. Olvasd le az ábráról, mi $f(x)$ képlete!' + renderTrigGraphSVG({ fn: x => -6 * Math.sin((Math.PI / 2) * x) + 3, xStart: -2, xEnd: 2, yMin: -3, yMax: 9 }),
+          type: 'expr', answerExpr: '-6*sin(pi/2*x) + 3', domain: [-2, 2],
+          placeholder: 'pl. -6*sin(pi/2*x) + 3',
+          hint: 'Bármely ekvivalens `sin` vagy `cos` alak elfogadott! Az „↻ Új számokkal” gombbal végtelen új szinusz/koszinusz ábrát generálhatsz!',
+          viz: { kind: 'func_1d', expr: '-6*sin(pi/2*x)+3', hAsym: [3], xRange: [-2.5, 2.5], yRange: [-5, 11] },
+          steps: [
+            { title: '1. Amplitúdó, középvonal, periódus', body: '$f_{\\max}=9, f_{\\min}=-3 \\implies A = \\frac{9-(-3)}{2} = 6$, $D = \\frac{9+(-3)}{2} = 3$, $T = 2 - (-2) = 4 \\implies \\omega = \\frac{\\pi}{2}$.' },
+            { title: '2. Előjel és képlet', body: 'Az origóban $f(0)=3$ és lefelé metszi a középvonalat $\\implies f(x) = \\mathbf{-6\\sin\\left(\\frac{\\pi}{2}x\\right) + 3}$.' }
+          ]
+        },
+        {
+          id: 'g26_3_5c', num: '3.5(c)', genKind: 'sine_transform', title: 'Koszinusz leolvasása ábráról (ZH mintapélda)',
+          prompt: 'Az ábrán a koszinuszfüggvény lineáris transzformációjával keletkező $f$ függvény egy periódusa látható. Olvasd le az ábráról, mi $f(x)$ képlete!' + renderTrigGraphSVG({ fn: x => 4 * Math.cos((Math.PI / 3) * x) + 1, xStart: -3, xEnd: 3, yMin: -3, yMax: 5 }),
+          type: 'expr', answerExpr: '4*cos(pi/3*x) + 1', domain: [-3, 3],
+          placeholder: 'pl. 4*cos(pi/3*x) + 1',
+          hint: 'Bármely ekvivalens `cos(...)` vagy eltolt `sin(...)` alak elfogadott! Próbáld ki az „↻ Új számokkal” gombot is!',
+          viz: { kind: 'func_1d', expr: '4*cos(pi/3*x)+1', hAsym: [1], xRange: [-3.5, 3.5], yRange: [-4.5, 6.5] },
+          steps: [
+            { title: '1. Amplitúdó, középvonal és periódus', body: '$f_{\\max}=5, f_{\\min}=-3 \\implies A = \\frac{5-(-3)}{2} = \\mathbf{4}$, $D = \\frac{5+(-3)}{2} = \\mathbf{1}$, $T = 3 - (-3) = 6 \\implies \\omega = \\frac{2\\pi}{6} = \\mathbf{\\frac{\\pi}{3}}$.' },
+            { title: '2. Koszinusz-alak felismerése', body: 'Az $x=0$ helyen maximuma van ($f(0)=5$), a két végpontban ($\\pm 3$) minimuma ($-3$) $\\implies$ tiszta pozitív koszinusz: $$f(x) = \\mathbf{4\\cos\\left(\\frac{\\pi}{3}x\\right) + 1}.$$' }
           ]
         },
         {

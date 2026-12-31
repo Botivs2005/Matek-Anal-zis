@@ -10,7 +10,7 @@ const RND_TOPICS = [
   { id: 'seq_eps_n', label: 'Monotonitás & ε–N küszöbindex' },
   { id: 'quantifier', label: 'Kvantoros sorozat-jellemzés' },
   { id: 'tangent', label: 'Érintőegyenes & linearizáció' },
-  { id: 'sine_transform', label: 'Szinusz-transzformáció' },
+  { id: 'sine_transform', label: 'Szinusz / Koszinusz leolvasása ábráról (ZH)' },
   { id: 'taylor', label: 'Taylor-polinom & Lagrange-hiba' },
   { id: 'full_analysis', label: 'Teljes függvényvizsgálat' },
   { id: 'integral_sub', label: 'Integrálás u-helyettesítéssel' },
@@ -259,31 +259,94 @@ function genTangentLine(id, num = 5) {
   }
 }
 
-// 6. Szinusz lineáris transzformáltja
+// 6. Szinusz és Koszinusz lineáris transzformáltjának leolvasása ábráról (ZH 3. feladat!)
 function genSineTransform(id, num = 6) {
+  const isCos = Math.random() < 0.5;
   const A = randChoice([2, 3, 4, 5, 6]);
   const D = randInt(-3, 6);
-  const T = randChoice([1, 2, 4, 6]);
-  const xStart = randInt(-2, 5);
   const sign = randChoice([1, -1]);
   const fMax = D + A, fMin = D - A;
-  const omegaTex = T === 2 ? '\\pi' : (T === 1 ? '2\\pi' : `\\frac{${2 / gcdInt(2, T) === 1 ? '' : 2 / gcdInt(2, T)}\\pi}{${T / gcdInt(2, T)}}`);
-  const omegaJs = `(2*pi/${T})`;
-  const exprAns = `${sign * A}*sin(${omegaJs}*(x - (${xStart}))) + (${D})`;
+
+  // Choose clean exam-style period & domain (both integer periods and pi-periods!)
+  const mode = randChoice(['sym_int', 'shift_int', 'pi_mode']);
+  let xStart, xEnd, T, omegaTex, omegaJs, xStartLabel, xEndLabel;
+  if (mode === 'sym_int') {
+    const half = randChoice([1, 2, 3, 4]);
+    xStart = -half; xEnd = half; T = 2 * half;
+    const g = gcdInt(2, T);
+    const numP = 2 / g, denP = T / g;
+    omegaTex = denP === 1 ? (numP === 1 ? '\\pi' : `${numP}\\pi`) : `\\frac{${numP === 1 ? '' : numP}\\pi}{${denP}}`;
+    omegaJs = `(2*pi/${T})`;
+  } else if (mode === 'shift_int') {
+    T = randChoice([2, 4, 6]);
+    xStart = randChoice([-2, -1, 0, 1, 2]);
+    xEnd = xStart + T;
+    const g = gcdInt(2, T);
+    const numP = 2 / g, denP = T / g;
+    omegaTex = denP === 1 ? (numP === 1 ? '\\pi' : `${numP}\\pi`) : `\\frac{${numP === 1 ? '' : numP}\\pi}{${denP}}`;
+    omegaJs = `(2*pi/${T})`;
+  } else {
+    // Pi-based period so omega is a clean integer or 1/2!
+    const piCfg = randChoice([
+      { xs: -Math.PI, xe: Math.PI, T: 2 * Math.PI, oTex: '', oJs: '1', lS: '-π', lE: 'π' },
+      { xs: 0, xe: Math.PI, T: Math.PI, oTex: '2', oJs: '2', lS: '0', lE: 'π' },
+      { xs: -Math.PI / 2, xe: Math.PI / 2, T: Math.PI, oTex: '2', oJs: '2', lS: '-π/2', lE: 'π/2' },
+      { xs: 0, xe: 2 * Math.PI, T: 2 * Math.PI, oTex: '', oJs: '1', lS: '0', lE: '2π' }
+    ]);
+    xStart = piCfg.xs; xEnd = piCfg.xe; T = piCfg.T;
+    omegaTex = piCfg.oTex; omegaJs = piCfg.oJs;
+    xStartLabel = piCfg.lS; xEndLabel = piCfg.lE;
+  }
+
+  // Note: for symmetric [-a, a], sin(omega*(x - (-a))) = sin(omega*x + pi) = -sin(omega*x)
+  // Let's parameterize directly from xStart so:
+  // - if !isCos: f(x) = sign*A*sin(omega*(x - xStart)) + D (starts at midline at xStart, goes up if sign>0, down if sign<0)
+  // - if isCos:  f(x) = sign*A*cos(omega*(x - xStart)) + D (starts at max if sign>0, min if sign<0)
+  const wNum = (2 * Math.PI) / T;
+  const fnObj = isCos
+    ? (x => sign * A * Math.cos(wNum * (x - xStart)) + D)
+    : (x => sign * A * Math.sin(wNum * (x - xStart)) + D);
+
+  const fnName = isCos ? 'cos' : 'sin';
+  // Clean simplified formula when xStart is 0 or symmetric (-T/2):
+  let exprAns, texAns, altHint;
+  if (Math.abs(xStart) < 1e-9) {
+    exprAns = `${sign * A}*${fnName}(${omegaJs}*x) + (${D})`;
+    texAns = `${sign < 0 ? '-' : ''}${A}\\${fnName}(${omegaTex}x) ${fmtSigned(D)}`;
+  } else if (Math.abs(xStart + T / 2) < 1e-9) {
+    // Shifting by +T/2 flips the sign of both sin and cos!
+    const effSign = -sign;
+    exprAns = `${effSign * A}*${fnName}(${omegaJs}*x) + (${D})`;
+    texAns = `${effSign < 0 ? '-' : ''}${A}\\${fnName}(${omegaTex}x) ${fmtSigned(D)}`;
+  } else {
+    exprAns = `${sign * A}*${fnName}(${omegaJs}*(x - (${xStart}))) + (${D})`;
+    const xSDisp = xStartLabel || String(xStart);
+    texAns = `${sign < 0 ? '-' : ''}${A}\\${fnName}\\left(${omegaTex}(x ${xStart < 0 ? '+' : '-'} ${xSDisp.replace('-', '')})\\right) ${fmtSigned(D)}`;
+  }
+
+  const svgHtml = renderTrigGraphSVG({
+    fn: fnObj, xStart, xEnd, yMin: fMin, yMax: fMax, xStartLabel, xEndLabel
+  });
+  const Tdisp = mode === 'pi_mode' ? (Math.abs(T - Math.PI) < 1e-6 ? '\\pi' : '2\\pi') : String(T);
+  const wStepTex = omegaTex || '1';
+
   return {
-    id, num, pts: 10, title: 'Szinusz lineáris transzformáltjának meghatározása',
-    prompt: `A szinuszfüggvény lineáris transzformációjával kapott $f$ függvény egy teljes periódusa a $[${xStart},\\; ${xStart + T}]$ intervallumon látható: $x = ${xStart}$-ben a középvonalat <strong>${sign > 0 ? 'felfelé' : 'lefelé'}</strong> metszi, maximális értéke $${fMax}$, minimális értéke $${fMin}$. Adja meg az amplitúdót, a középvonalat és $f(x)$ képletét!`,
-    type: 'multipart',
-    parts: [
-      { kind: 'num', label: 'Amplitúdó $|A|$', val: A },
-      { kind: 'num', label: 'Középvonal $D$', val: D },
-      { kind: 'expr', label: '$f(x) =$', answerExpr: exprAns, domain: [xStart, xStart + T], placeholder: 'pl. 3*sin(pi/2*(x-1))+2' }
-    ],
-    viz: { kind: 'func_1d', expr: exprAns, hAsym: [D], xRange: [xStart - 0.3, xStart + T + 0.3], yRange: [fMin - 1.5, fMax + 1.5], points: [{ x: xStart, y: D, label: `(${xStart},${D})`, color: 'ok' }] },
+    id, num, pts: 10, genKind: 'sine_transform',
+    title: `${isCos ? 'Koszinusz' : 'Szinusz'}függvény leolvasása ábráról (ZH 3. típus)`,
+    prompt: `Az ábrán a ${isCos ? 'koszinusz' : 'szinusz'}függvény lineáris transzformációjával keletkező $f$ függvény egy teljes periódusa látható. Olvasd le az ábráról, mi $f$ képlete!${svgHtml}`,
+    type: 'expr',
+    answerExpr: exprAns,
+    domain: [xStart, xEnd],
+    placeholder: isCos ? 'pl. -4*cos(pi/2*x) + 3' : 'pl. -6*sin(pi/2*x) + 3',
+    hint: 'Bármely matematikailag ekvivalens `sin(...)` vagy `cos(...)` alak elfogadott (pl. fáziseltolással vagy előjellel)!',
+    viz: { kind: 'func_1d', expr: exprAns, hAsym: [D], xRange: [xStart - T * 0.25, xEnd + T * 0.25], yRange: [fMin - 1.5, fMax + 1.5] },
     steps: [
-      { title: '1. Amplitúdó és középvonal', body: `$|A| = \\frac{${fMax} - (${fMin})}{2} = \\mathbf{${A}}, \\qquad D = \\frac{${fMax} + (${fMin})}{2} = \\mathbf{${D}}.$` },
-      { title: '2. Periódus és körfrekvencia', body: `A teljes periódus hossza $T = ${xStart + T} - (${xStart}) = ${T}$, így $\\omega = \\frac{2\\pi}{T} = ${omegaTex}$.` },
-      { title: '3. Előjel és fáziseltolás', body: `Mivel $x=${xStart}$-nél a középvonalon van és <strong>${sign > 0 ? 'felfelé (+sin)' : 'lefelé (−sin)'}</strong> indul, a képlet: $$f(x) = \\mathbf{${sign < 0 ? '-' : ''}${A}\\sin\\left(${omegaTex}(x ${fmtSigned(-xStart)})\\right) ${fmtSigned(D)}}.$$` }
+      { title: '1. Amplitúdó és középvonal leolvasása az $y$-tengelyről', body: `Az ábráról $f_{\\max} = ${fMax}$ és $f_{\\min} = ${fMin}$.<br>Amplitúdó: $|A| = \\frac{${fMax} - (${fMin})}{2} = \\mathbf{${A}}$.<br>Középvonal: $D = \\frac{${fMax} + (${fMin})}{2} = \\mathbf{${D}}$.` },
+      { title: '2. Periódus ($T$) és körfrekvencia ($\\omega$) az $x$-tengelyről', body: `Egy teljes periódus hossza $T = ${Tdisp}$, ezért $$\\omega = \\frac{2\\pi}{T} = \\mathbf{${wStepTex}}.$$` },
+      { title: '3. Alak, előjel és fáziseltolás leolvasása', body: `${isCos
+        ? `A görbe a bal végpontban (${xStartLabel || xStart}) <strong>${sign > 0 ? 'maximumról (+cos)' : 'minimumról (−cos)'}</strong> indul`
+        : `A görbe a bal végpontban (${xStartLabel || xStart}) a <strong>középvonalról ${sign > 0 ? 'felfelé (+sin)' : 'lefelé (−sin)'}</strong> indul`
+      }${Math.abs(xStart + T / 2) < 1e-9 ? `, ezért az origóban ($x=0$) épp az ellenkező fázisban van ($\\sin(\\alpha+\\pi)=-\\sin\\alpha$, $\\cos(\\alpha+\\pi)=-\\cos\\alpha$)` : ''}.<br>Így a keresett képlet: $$f(x) = \\mathbf{${texAns}}.$$`, why: 'Mindig ellenőrizz 2 jellegzetes pontot (pl. a bal végpontot és a negyedperiódust) behelyettesítéssel!' }
     ]
   };
 }
