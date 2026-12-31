@@ -633,6 +633,14 @@ code {
 .nav-acc.acc-priority .acc-count {
   background: var(--accent); color: #FFFFFF; border-color: var(--accent); font-weight: 600;
 }
+.nav-subhead {
+  font-family: var(--font-mono); font-size: 0.65rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-3);
+  padding: 7px 9px 3px; margin-top: 2px;
+}
+.extra-rnd-zone:not(:empty) {
+  margin-bottom: 18px; padding-bottom: 10px; border-bottom: 1px dashed var(--accent-line);
+}
 .priority-2026-banner {
   background: var(--surface);
   backdrop-filter: blur(8px);

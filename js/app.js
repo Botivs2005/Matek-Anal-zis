@@ -11,10 +11,11 @@ let CURRENT_MCQ_MAP = {};
 let ORIG_EX_MAP = {};
 let ACTIVE_VARIANTS = {};
 let CURRENT_VISIBLE_ORIG_IDS = [];
+let EXTRA_MOD26_PROBLEMS = {};
 
 let STATE = {
   route: { kind: 'home', id: 'home' },
-  accOpen: { p2026: true, theory: false, practice: false, zh: false, exam: false },
+  accOpen: { p2026: true, m2026: true, theory: false, practice: false, zh: false, exam: false },
   p2026Ch: { gyak_2026: 'ch1', int_2026: 'ich1' },
   randomExam: null,
   drillTopic: 'grad_2d',
@@ -106,6 +107,38 @@ function getPack2026AllExercises(packObj) {
   return [];
 }
 
+function getModules2026() {
+  const mods = [];
+  const p26 = APP_DATA.PACK_2026 || {};
+  if (p26.gyak_2026 && p26.gyak_2026.chapters) {
+    p26.gyak_2026.chapters.forEach((ch, idx) => {
+      mods.push({
+        id: `g${idx + 1}`,
+        badge: `G${idx + 1}`,
+        group: 'gyak',
+        source: '2026 Nagy Gyakorló Feladatsor',
+        title: ch.title,
+        short: ch.short.replace(/\s*\(\d+\)$/, '').replace(/^\d+\.\s*/, ''),
+        exercises: ch.exercises
+      });
+    });
+  }
+  if (p26.int_2026 && p26.int_2026.chapters) {
+    p26.int_2026.chapters.forEach((ch, idx) => {
+      mods.push({
+        id: `i${idx + 1}`,
+        badge: `I${idx + 1}`,
+        group: 'int',
+        source: '2026 Integrálszámítás Gyakorló',
+        title: ch.title,
+        short: ch.short.replace(/\s*\(\d+\)$/, '').replace(/^\d+\.\s*/, ''),
+        exercises: ch.exercises
+      });
+    });
+  }
+  return mods;
+}
+
 function countTotalStaticExercises() {
   let total = 0;
   if (APP_DATA.PACK_2026) {
@@ -164,6 +197,25 @@ function renderSidebarNav() {
         </button>
       `;
     }).join('')}
+  `;
+
+  const mods26 = getModules2026();
+  const renderMod26Item = (m) => {
+    const done = countSolvedInList(m.exercises);
+    const meta = done ? `${done}/${m.exercises.length}` : `${m.exercises.length}`;
+    return `
+      <button class="nav-item ${isAct('m2026', m.id)}" onclick="navigate('m2026', '${m.id}')">
+        <span class="nav-idx">${m.badge}</span>
+        <span class="nav-item-label">${m.short}</span>
+        <span class="nav-item-meta">${meta}</span>
+      </button>
+    `;
+  };
+  const m2026Items = `
+    <div class="nav-subhead">Gyakorló feladatsor (1–8.)</div>
+    ${mods26.filter(m => m.group === 'gyak').map(renderMod26Item).join('')}
+    <div class="nav-subhead">Integrálás gyakorló (1–7.)</div>
+    ${mods26.filter(m => m.group === 'int').map(renderMod26Item).join('')}
   `;
 
   const theoryItems = APP_DATA.THEORY.map(t => `
@@ -238,8 +290,9 @@ function renderSidebarNav() {
       <span class="nav-pill">3D</span>
     </button>
     ${makeAcc('p2026', '★ 2026 Kiemelt (ZH·Gyak)', 4 + newestExams26.length, p2026Items, 'acc-priority')}
+    ${makeAcc('m2026', '★ 2026 Tematikus Modulok', mods26.length, m2026Items, 'acc-priority')}
     ${makeAcc('theory', 'Elmélet (1–14. hét)', APP_DATA.THEORY.length, theoryItems)}
-    ${makeAcc('practice', 'Tematikus modulok', APP_DATA.PRACTICES.length, pracItems)}
+    ${makeAcc('practice', 'Korábbi tematikus modulok', APP_DATA.PRACTICES.length, pracItems)}
     ${makeAcc('zh', 'Korábbi ZH sorok', APP_DATA.ZH_SETS.length, zhItems)}
     ${makeAcc('exam', 'Összes Vizsga & RND', APP_DATA.PAST_EXAMS.length + 2, examItems)}
   `;
@@ -256,6 +309,7 @@ function toggleAcc(key) {
 function navigate(kind, id) {
   STATE.route = { kind, id };
   if (kind === 'p2026') STATE.accOpen.p2026 = true;
+  else if (kind === 'm2026') STATE.accOpen.m2026 = true;
   else if (kind === 'theory') STATE.accOpen.theory = true;
   else if (kind === 'practice') STATE.accOpen.practice = true;
   else if (kind === 'zh') STATE.accOpen.zh = true;
@@ -1046,6 +1100,82 @@ function renderPack2026Page(id) {
   `;
 }
 
+function addExtraRandomToModule2026(modId) {
+  const mods = getModules2026();
+  const m = mods.find(x => x.id === modId);
+  if (!m || !m.exercises.length) return;
+  const tpl = m.exercises[Math.floor(Math.random() * m.exercises.length)];
+  const extraList = EXTRA_MOD26_PROBLEMS[modId] || [];
+  const generated = generateVariantForExercise(tpl);
+  if (!generated) return;
+  generated.num = `RND #${extraList.length + 1}`;
+  generated._origId = generated.id;
+  extraList.unshift(generated);
+  EXTRA_MOD26_PROBLEMS[modId] = extraList;
+  const zone = document.getElementById('extra_mod26_' + modId);
+  if (!zone) { renderApp(); return; }
+  const tmp = document.createElement('div');
+  tmp.innerHTML = `<div class="card-slot" id="slot_${generated.id}">${buildExerciseCardInner(generated, generated.id, 'm2026_' + modId, true, true)}</div>`;
+  ORIG_EX_MAP[generated.id] = tpl;
+  const el = tmp.firstElementChild;
+  zone.insertBefore(el, zone.firstChild);
+  bindAndRestoreInputs(el);
+  renderMathIn(el);
+  el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function renderModule2026Page(modId) {
+  const mods = getModules2026();
+  const idx = mods.findIndex(m => m.id === modId);
+  const m = mods[idx >= 0 ? idx : 0];
+  const prev = idx > 0 ? mods[idx - 1] : null;
+  const next = idx < mods.length - 1 ? mods[idx + 1] : null;
+  const done = countSolvedInList(m.exercises);
+  const extras = EXTRA_MOD26_PROBLEMS[m.id] || [];
+
+  const jumpStrip = `
+    <div class="jump-strip">
+      <span class="jump-label">Ugrás feladathoz (${m.exercises.length} db):</span>
+      ${m.exercises.map(ex => `<button class="jump-btn ${STATE.solved[ex.id] ? 'done' : ''}" id="jbtn_${ex.id}" onclick="document.getElementById('slot_${ex.id}').scrollIntoView({behavior:'smooth'})">${ex.num}</button>`).join('')}
+    </div>
+  `;
+
+  return `
+    <div class="doc-header">
+      <div class="doc-kicker">★ 2026 Friss Tematikus Modul · ${m.badge} / ${mods.length} · ${m.source}</div>
+      <h1 class="doc-title">${m.title}</h1>
+      <p class="doc-lead">A legfrissebb 2026-os feladatsor <strong>${m.short}</strong> témaköre (${m.exercises.length} feladat pontos sorrendben). Minden egyes kártyán generálhatsz új számokat (<code>↻ Új számokkal</code>), átkeverheted a teljes modult, vagy kérhetsz végtelen extra véletlen feladatot ebből a témából!</p>
+    </div>
+
+    <div class="exam-toolbar">
+      <div>
+        <div class="exam-meta-title">${m.badge} · ${m.short} (${done}/${m.exercises.length} kész)</div>
+        <div class="exam-meta-sub">Önálló 2026-os témakör-gyakorló végtelen újragenerálással</div>
+      </div>
+      <div class="toolbar-right">
+        <button class="btn btn-primary btn-sm" onclick="addExtraRandomToModule2026('${m.id}')">+ Új random feladat ebből</button>
+        <button class="btn btn-reroll btn-sm" onclick="rerollVisibleSet('m2026_${m.id}')">↻ Teljes modul új számokkal</button>
+        <button class="btn btn-sm" onclick="restoreVisibleSet('m2026_${m.id}')">Eredetiek vissza</button>
+        <button class="btn btn-secondary btn-sm" onclick="toggleFormulaModal(true)">Segédlet</button>
+      </div>
+    </div>
+
+    ${jumpStrip}
+
+    <div class="extra-rnd-zone" id="extra_mod26_${m.id}">${extras.map(ex => {
+      ORIG_EX_MAP[ex.id] = ex;
+      return `<div class="card-slot" id="slot_${ex.id}">${buildExerciseCardInner(ex, ex.id, 'm2026_' + m.id, true, false)}</div>`;
+    }).join('')}</div>
+
+    ${m.exercises.map(ex => renderExerciseCard(ex, 'm2026_' + m.id)).join('')}
+
+    <div style="display:flex;justify-content:space-between;margin-top:24px;padding-top:16px;border-top:1px solid var(--border);gap:10px;flex-wrap:wrap;">
+      ${prev ? `<button class="btn" onclick="navigate('m2026', '${prev.id}')">← Előző: ${prev.badge} · ${prev.short}</button>` : '<span></span>'}
+      ${next ? `<button class="btn btn-primary" onclick="navigate('m2026', '${next.id}')">Következő: ${next.badge} · ${next.short} →</button>` : `<button class="btn btn-primary" onclick="navigate('p2026', 'zh_2026_a')">Tovább: 2026 ZH A-csoport →</button>`}
+    </div>
+  `;
+}
+
 function renderZhPage(id) {
   const ds = APP_DATA.ZH_SETS.find(z => z.id === id) || APP_DATA.ZH_SETS[0];
   return `
@@ -1390,6 +1520,7 @@ function renderApp() {
   let html = '';
   if (kind === 'home') html = renderHome();
   else if (kind === 'p2026') html = renderPack2026Page(id);
+  else if (kind === 'm2026') html = renderModule2026Page(id);
   else if (kind === 'lab') html = renderLabPage();
   else if (kind === 'theory') html = renderTheoryPage(id);
   else if (kind === 'practice') html = renderPracticePage(id);
